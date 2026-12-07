@@ -93,6 +93,7 @@ provisioner:
             password: "Molecule-Only-Reader1!"
           - username: "molecule-managed"
             password: "Molecule-Managed-Account1!"
+            enabled: false
             path: "OU=Staff,OU=Molecule,DC=ad,DC=example,DC=test"
             display_name: "Initial managed user"
             home_directory: "\\\\fs1.ad.example.test\\homes\\molecule-managed"
@@ -107,7 +108,6 @@ provisioner:
             path: "OU=Groups,OU=Molecule,DC=ad,DC=example,DC=test"
             members:
               - "molecule-managed-group"
-            members_purge: false
           - name: "molecule-managed-group"
             path: "OU=Groups,OU=Molecule,DC=ad,DC=example,DC=test"
             members:
@@ -121,6 +121,8 @@ provisioner:
             members:
               - "molecule-managed-group"
           - name: "molecule-audit-group"
+            scope: "universal"
+            category: "distribution"
             members:
               - "moleculereader"
           - name: "molecule-retired-group"

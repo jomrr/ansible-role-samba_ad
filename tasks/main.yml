@@ -2,11 +2,48 @@
 # role: samba_ad
 # file: tasks/main.yml
 
-- name: SAMBA_AD | Configure domain directory objects and DNS
-  ansible.builtin.import_tasks: directory.yml
+- name: Manage DNS and directory objects
   module_defaults:
     group/jomrr.samba.all:
       server: "{{ samba_ad_server }}"
       realm: "{{ samba_ad_realm | upper }}"
       bind_username: Administrator
       bind_password: "{{ samba_ad_admin_password }}"
+  vars:
+    __samba_ad_ous_by_state: "{{ dict([{'state': 'present'}] | product(samba_ad_ous) | map('combine') | groupby('state')) }}"
+  block:
+    - name: Manage DNS zones
+      jomrr.samba.samba_dns_zones:
+        zones: "{{ samba_ad_dns_zones }}"
+      when: samba_ad_dns_zones | length > 0
+
+    - name: Reserve DNS names and manage static records
+      jomrr.samba.samba_dns_records:
+        records: "{{ __samba_ad_reservations + samba_ad_dns_records }}"
+      vars:
+        __samba_ad_reservations: "{{ samba_ad_dns_reserved_names | map('community.general.dict_kv', 'name') | map('combine', __samba_ad_loopback) | list }}"
+        __samba_ad_loopback:
+          zone: "{{ samba_ad_realm | lower }}"
+          type: A
+          value: 127.0.0.1
+      when: samba_ad_dns_reserved_names | length > 0 or samba_ad_dns_records | length > 0
+
+    - name: Create or update organizational units in list order
+      jomrr.samba.samba_ous:
+        ous: "{{ __samba_ad_ous_by_state.present }}"
+      when: "'present' in __samba_ad_ous_by_state"
+
+    - name: Manage users
+      jomrr.samba.samba_users:
+        users: "{{ samba_ad_users }}"
+      when: samba_ad_users | length > 0
+
+    - name: Manage groups and memberships
+      jomrr.samba.samba_groups:
+        groups: "{{ samba_ad_groups }}"
+      when: samba_ad_groups | length > 0
+
+    - name: Remove organizational units in reverse list order
+      jomrr.samba.samba_ous:
+        ous: "{{ __samba_ad_ous_by_state.absent | reverse | list }}"
+      when: "'absent' in __samba_ad_ous_by_state"

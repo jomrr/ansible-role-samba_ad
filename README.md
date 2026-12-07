@@ -33,8 +33,7 @@ zones, and static records.
 - Administrator credentials supplied through Ansible Vault or another secret
   store.
 - RFC2307 enabled in the domain when managing POSIX attributes.
-- jomrr.samba >=2.4.0 for Windows home folder and drive attributes, zone aging
-  options, and record TTL management.
+- jomrr.samba >=2.5.0 for the DNS and directory batch modules.
 
 ## Dependencies
 
@@ -43,7 +42,7 @@ collections:
   - name: community.general
     version: '>=12.0.0'
   - name: jomrr.samba
-    version: '>=2.4.0'
+    version: '>=2.5.0'
 ```
 
 ## Role Variables
@@ -144,37 +143,14 @@ Default:
 samba_ad_groups: []
 ```
 
-### `samba_ad_user_update_password`
-
-Type: `str`. Required: `false`.
-
-User password update policy; always intentionally changes passwords on every
-run. Overridable per user.
-
-Default:
-
-```yaml
-samba_ad_user_update_password: on_create
-```
-
-### `samba_ad_group_members_purge`
-
-Type: `bool`. Required: `false`.
-
-Remove unlisted group members when members is supplied; overridable per group.
-
-Default:
-
-```yaml
-samba_ad_group_members_purge: false
-```
-
 ## Check Mode
 
-Check mode previews changes to an existing domain. DNS record checks require an
-existing zone: a zone predicted for creation is not available to subsequent
-record tasks in check mode. A normal run can create new zones and their records
-together.
+Check mode predicts changes per element and --diff shows the changes reported by
+each batch. A batch can account for dependencies within its own list, such as a
+new parent OU or a nested group. Objects predicted for creation by an earlier
+task are unavailable to later tasks in check mode. For example, checking a
+record requires its zone to exist, and checking a user in a new OU requires that
+OU to exist. A normal run can create both in order.
 
 ## Security Notes
 
@@ -188,6 +164,12 @@ together.
 - Directory and DNS operations authenticate as Administrator using
   samba_ad_admin_password against samba_ad_server. Run the role once per domain;
   AD replicates the resulting changes to other DCs.
+- Each nonempty batch uses one module call for its list. In order, the role
+  calls samba_dns_zones, samba_dns_records (reservations first), samba_ous
+  (present), samba_users, samba_groups (including memberships), and samba_ous
+  (absent, in reverse order). The user result identifies changed accounts in
+  changed_users and redacts passwords. A failed batch reports the failing
+  element and retains earlier changes.
 - samba_ad_dns_zones and samba_ad_dns_records default to empty lists. Zones are
   managed first, followed by DNS reservations and static records, before
   directory objects. Forward and reverse zones are selected by their names.
@@ -210,18 +192,16 @@ together.
   OUs in parent-before-child order. Empty OUs marked absent are removed in
   reverse order after users and groups are managed. OU deletion never removes
   unlisted child objects recursively.
-- All groups are created before membership is reconciled, so nested groups may
-  appear in any order. Omitted members leaves membership unmanaged.
-  samba_ad_group_members_purge defaults to false (additive); true makes a
-  supplied members list authoritative. Each group may override members_purge. An
-  empty members list removes all members only in authoritative mode.
-- New users require a password supplied through a secret store.
-  samba_ad_user_update_password defaults to on_create and may be overridden per
-  user with update_password. always deliberately resets a supplied password on
-  every run and is not idempotent. Optional user and group attributes remain
-  unchanged when omitted, except enabled, scope, category, and location, which
-  use the documented module defaults. Omitted path places or moves users and
-  groups to the default Users container.
+- Groups may refer to other groups later in the same list. Omit `members` to
+  leave a group's membership unmanaged. By default, the module adds listed
+  members and keeps unlisted ones. Set `members_purge: true` on a group to
+  remove unlisted members. Pair it with `members: []` to empty the group.
+- New users require a password supplied through a secret store. The module sets
+  it on creation by default. Set `update_password: always` on a user to write
+  the supplied password and report a change on every run. New accounts are
+  enabled and new groups have global scope and security category by default.
+  Existing objects retain these attributes when omitted. Omitting `path` places
+  or moves users and groups to the default Users container.
 - User entries support `home_directory` (LDAP `homeDirectory`) and `home_drive`
   (LDAP `homeDrive`) as optional strings. A UNC `home_directory` such as
   `\\fs1.ad.example.com\homes\jdoe` is connected as `home_drive` (for example
@@ -315,8 +295,8 @@ samba_ad_dns_records:
 
 Group entries support `name`, `path`, `scope`, `category`, `description`,
 `gid_number`, `members`, `members_purge`, and `state`. `scope` accepts
-`global` (default), `domain_local`, or `universal`; `category` accepts
-`security` (default) or `distribution`. All user and OU object options are
+`global`, `domain_local`, or `universal` and `category` accepts
+`security` or `distribution`. All user and OU object options are
 exposed in the role argument schema as well. Directory operations use
 Administrator and `samba_ad_admin_password` against the configured DC.
 

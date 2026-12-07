@@ -195,8 +195,8 @@ argument_specs:
             description: RFC2307 GECOS field.
           enabled:
             type: bool
-            default: true
-            description: Whether the user account is enabled.
+            description: Enable or disable this account. New accounts are enabled when omitted;
+              existing accounts retain their status.
           password:
             type: str
             description: Initial account password; required for creation and supplied through
@@ -204,10 +204,11 @@ argument_specs:
             no_log: true
           update_password:
             type: str
+            default: on_create
             choices:
               - on_create
               - always
-            description: Override samba_ad_user_update_password for this account.
+            description: Set the supplied password on creation or on every run.
           path:
             type: str
             description: Parent container DN; must exist before the object is managed.
@@ -231,19 +232,19 @@ argument_specs:
             description: Object name.
           scope:
             type: str
-            default: global
             choices:
               - global
               - domain_local
               - universal
-            description: Group scope.
+            description: New groups use global when omitted; existing groups retain their
+              scope.
           category:
             type: str
-            default: security
             choices:
               - security
               - distribution
-            description: Security or distribution group.
+            description: New groups use security when omitted; existing groups retain their
+              category.
           description:
             type: str
             description: Directory object description; omitted leaves it unchanged.
@@ -257,7 +258,8 @@ argument_specs:
               list is managed.
           members_purge:
             type: bool
-            description: Override samba_ad_group_members_purge for this group.
+            default: false
+            description: Remove unlisted members when this group supplies a members list.
           path:
             type: str
             description: Parent container DN; must exist before the object is managed.
@@ -268,16 +270,3 @@ argument_specs:
               - present
               - absent
             description: Whether the object exists; absent explicitly deletes it.
-      samba_ad_user_update_password:
-        type: str
-        default: on_create
-        choices:
-          - on_create
-          - always
-        description: User password update policy; always intentionally changes passwords
-          on every run. Overridable per user.
-      samba_ad_group_members_purge:
-        type: bool
-        default: false
-        description: Remove unlisted group members when members is supplied; overridable
-          per group.

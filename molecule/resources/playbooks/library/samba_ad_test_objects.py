@@ -118,7 +118,7 @@ class DirectoryChecks:
         expect(variant, "member", [str(group.dn)])
 
     def updated(self) -> None:
-        """Verify moves, membership policy overrides and deletions."""
+        """Verify moves, membership changes and deletions."""
         managed = self.account("molecule-managed")
         reader = self.account("moleculereader")
         expect(managed, "distinguishedName", [f"CN=molecule-managed,{self.root}"])
@@ -126,7 +126,7 @@ class DirectoryChecks:
         expect(managed, "homeDirectory", [r"\\fs2.ad.example.test\homes\molecule-managed"])
         expect(managed, "homeDrive", ["U:"])
         if not int(managed["userAccountControl"][0]) & 2:
-            raise RuntimeError("The managed account was not disabled")
+            raise RuntimeError("The managed account did not stay disabled")
         group = self.account("molecule-managed-group")
         expect(group, "member", [str(reader.dn)])
         expect(group, "description", ["Updated managed group"])
@@ -140,6 +140,9 @@ class DirectoryChecks:
         expect(variant, "distinguishedName", [f"CN=molecule-scope-group,{self.root}"])
         expect(variant, "member", [str(reader.dn)])
         expect(self.read(f"OU=Staff,{self.root}"), "description", ["Updated staff OU"])
+        audit = self.account("molecule-audit-group")
+        expect(audit, "groupType", ["8"])
+        expect(audit, "member", [str(reader.dn)])
         retired = self.samdb.search(
             expression=(
                 "(|(sAMAccountName=molecule-retired)"

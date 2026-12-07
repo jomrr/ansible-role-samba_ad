@@ -55,7 +55,6 @@
             type: TXT
             value: retired record
             state: absent
-        samba_ad_group_members_purge: true
         samba_ad_ous:
 
           - name: Molecule
@@ -81,7 +80,6 @@
             display_name: Updated managed user
             home_directory: '\\fs2.ad.example.test\homes\molecule-managed'
             home_drive: 'U:'
-            enabled: false
           - username: molecule-retired
             state: absent
         samba_ad_groups:
@@ -90,12 +88,12 @@
             path: OU=Groups,OU=Molecule,DC=ad,DC=example,DC=test
             members:
               - molecule-managed-group
-            members_purge: false
 
           - name: molecule-managed-group
             path: OU=Groups,OU=Molecule,DC=ad,DC=example,DC=test
             members:
               - moleculereader
+            members_purge: true
             description: Updated managed group
 
           - name: molecule-scope-group
@@ -104,6 +102,9 @@
             category: security
             members:
               - moleculereader
+            members_purge: true
+
+          - name: molecule-audit-group
 
           - name: molecule-retired-group
             state: absent
